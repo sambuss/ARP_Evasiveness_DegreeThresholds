@@ -1,0 +1,45 @@
+Lean (version 4.19.0, x86_64-unknown-linux-gnu, commit 6caaee842e94, Release)
+Lake version 5.0.0-6caaee8 (Lean version 4.19.0)
+
+$ lake build
+✔ [1146/1147] Built DegreeThresholds
+Build completed successfully.
+
+$ lake env lean Audit.lean
+Checked 414 theorem declarations across 1 project module, including private and generated theorems.
+Axioms in their dependency closure: [propext, Quot.sound, Classical.choice]
+Evasiveness.degree_threshold_evasive {n k d : ℕ} (hk : 1 ≤ k) (hkn : k ≤ n) (hd : 1 ≤ d) (hdn : d < n) :
+  Evasive (atLeastDegree k d)
+Evasiveness.degree_threshold_all_queries {n k d : ℕ} (hk : 1 ≤ k) (hkn : k ≤ n) (hd : 1 ≤ d) (hdn : d < n)
+  (t : Evasiveness.Tree (GraphEdge n)) (ht : ∀ (G : Finset (GraphEdge n)), t.eval G = atLeastDegree k d G) :
+  ∃ G, (t.asked G).card = n.choose 2
+Evasiveness.atLeastDegree_certificate {n k r : ℕ} {G : Finset (GraphEdge n)} (hg : atLeastDegree k r G = true) :
+  ∃ C ⊆ G, C.card ≤ k * r ∧ ∀ (H : Finset (GraphEdge n)), C ⊆ H → atLeastDegree k r H = true
+Evasiveness.degree_threshold_sharp {n k d : ℕ} (hmin : 2 ≤ d) (hn : k * (d + 1) ≤ n) :
+  ∃ G,
+    atLeastDegree k d G = true ∧
+      ∀ C ⊆ G, (∀ (H : Finset (GraphEdge n)), C ⊆ H → atLeastDegree k d H = true) → k * d ≤ C.card
+Evasiveness.five_four_bounds (n : ℕ) (hn : 5 ≤ n) :
+  (∃ t, (∀ (G : Finset (GraphEdge n)), t.eval G = atLeastDegree 5 4 G) ∧ t.depth = n.choose 2) ∧
+    (∀ (t : Evasiveness.Tree (GraphEdge n)),
+        (∀ (G : Finset (GraphEdge n)), t.eval G = atLeastDegree 5 4 G) →
+          n.choose 2 ≤ t.depth ∧ ∃ G, (t.asked G).card = n.choose 2) ∧
+      ∀ (G : Finset (GraphEdge n)),
+        atLeastDegree 5 4 G = true →
+          ∃ C ⊆ G, C.card ≤ 20 ∧ ∀ (H : Finset (GraphEdge n)), C ⊆ H → atLeastDegree 5 4 H = true
+Evasiveness.five_four_sharp {n : ℕ} (hn : 25 ≤ n) :
+  ∃ G,
+    atLeastDegree 5 4 G = true ∧
+      ∀ C ⊆ G, (∀ (H : Finset (GraphEdge n)), C ⊆ H → atLeastDegree 5 4 H = true) → 20 ≤ C.card
+'Evasiveness.fixedSum_zero' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Evasiveness.degree_one_cycle' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Evasiveness.degree_two_cycles' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Evasiveness.evenSum_ne' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Evasiveness.gap_sum_ne' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Evasiveness.twoCycleSum_odd' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Evasiveness.degree_threshold_evasive' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Evasiveness.degree_threshold_all_queries' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Evasiveness.atLeastDegree_certificate' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Evasiveness.degree_threshold_sharp' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Evasiveness.five_four_bounds' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Evasiveness.five_four_sharp' depends on axioms: [propext, Classical.choice, Quot.sound]
