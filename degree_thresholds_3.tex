@@ -1,0 +1,1249 @@
+% Evasiveness of degree thresholds, third version (degree_thresholds_3.tex)
+% pdfLaTeX source.  The figure is drawn inline with TikZ.
+\documentclass[11pt]{article}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage{amsmath,amssymb,amsthm}
+\usepackage[margin=1.15in]{geometry}
+\usepackage{microtype}
+\usepackage{tikz}
+\usepackage{array}
+\usepackage{booktabs}
+\usepackage{enumitem}
+\usepackage{xcolor}
+\definecolor{linkcol}{rgb}{0.05,0.22,0.45}
+\usepackage[colorlinks=true,linkcolor=linkcol,citecolor=linkcol,urlcolor=linkcol,
+  pdftitle={Evasiveness of degree thresholds},
+  pdfauthor={Stephanie S. Buss and Sam Buss}]{hyperref}
+
+% ---------------------------------------------------------------------------
+% Where the Lean files can be obtained.  Hexagon's "About" page (as read on
+% 27 December 2026) says that Lean formalizations may be included with a
+% submission as ancillary files.  If the files are deposited elsewhere
+% instead, replace the text below, for example by
+%   \newcommand{\LeanSource}{are available at \url{https://...}}
+\newcommand{\LeanSource}{are included with this submission as ancillary files}
+% ---------------------------------------------------------------------------
+
+% Unicode characters that occur in the Lean excerpts of Section 6
+\DeclareUnicodeCharacter{2115}{\ensuremath{\mathbb{N}}}
+\DeclareUnicodeCharacter{2192}{\ensuremath{\rightarrow}}
+\DeclareUnicodeCharacter{2200}{\ensuremath{\forall}}
+\DeclareUnicodeCharacter{2264}{\ensuremath{\leq}}
+\DeclareUnicodeCharacter{2208}{\ensuremath{\in}}
+
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{corollary}[theorem]{Corollary}
+\theoremstyle{remark}
+\newtheorem{remark}[theorem]{Remark}
+\newtheorem{example}[theorem]{Example}
+\numberwithin{equation}{section}
+
+\newcommand{\Q}{\mathbb{Q}}
+\newcommand{\Z}{\mathbb{Z}}
+\newcommand{\cT}{\mathcal{T}}
+\newcommand{\bd}{\partial}
+\newcommand{\lean}[1]{\texttt{#1}}
+\DeclareMathOperator{\tr}{tr}
+\DeclareMathOperator{\rank}{rank}
+\DeclareMathOperator{\im}{im}
+\DeclareMathOperator{\id}{id}
+
+\title{Evasiveness of degree thresholds}
+\author{Stephanie S. Buss\\[2pt]
+  {\small Department of Neurology}\\
+  {\small Beth Israel Deaconess Medical Center}\\
+  {\small and Harvard Medical School}\\
+  {\small Boston, MA, USA}\\
+  {\small \texttt{sbuss@bidmc.harvard.edu}}
+ \and
+  Sam Buss\\[2pt]
+  {\small Department of Mathematics}\\
+  {\small University of California, San Diego}\\
+  {\small La Jolla, CA, USA}\\
+  {\small \texttt{sbuss@ucsd.edu}}}
+\date{December 27, 2026}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+For $1\le k\le n$ and $1\le d<n$, let $P_{n,k,d}$ be the property of graphs on
+$n$ vertices of having at least $k$ vertices of degree at least~$d$. We prove
+that $P_{n,k,d}$ is evasive for all $n$, $k$ and $d$: every deterministic
+decision tree that decides it by adjacency queries must query all $\binom n2$
+pairs of vertices on some input. The proof computes the signed number of
+graphs that fail the property and are invariant under an $n$-cycle, or under
+two disjoint $n/2$-cycles, and shows that one of the two numbers is nonzero.
+The same numbers show that the simplicial complex of the graphs that fail the
+property, a partially bounded degree complex, is not $\Q$-acyclic, and they
+bound from below the number of inputs on which all pairs must be queried.
+Many cases were known: $n$ a prime power and $n=6$ (Kahn, Saks and
+Sturtevant); $n=10$ (from restrictions found by Engstr\"om); the conditions on
+the maximum and minimum degree and some cases with small $k$ and $d$ (announced
+or proved by Triesch); and, for all sufficiently large $n$, the cases with
+$k+d\le n^{1/4-\varepsilon}$, for fixed $\varepsilon>0$, and their duals
+(Babai, Banerjee, Kulkarni and Naik; Shparlinski). We know of no earlier proof
+that covers all $n$, $k$ and~$d$.
+The proof of evasiveness has been formalized and checked in Lean~4. The
+theorem, its proof and the formalization were produced by ChatGPT; they were
+checked, compared with the literature, written up and revised by Claude (see
+the AI statement).
+\end{abstract}
+
+{\small\noindent
+\textbf{MSC 2020:} 68Q17 (primary); 05C07, 05E45, 55U10, 68V20 (secondary).\\
+\textbf{Keywords:} evasiveness, Aanderaa--Karp--Rosenberg conjecture, decision
+trees, graph properties, vertex degrees, bounded degree complexes, Lean.\par}
+
+\section{Introduction}\label{sec:intro}
+
+Fix $n\ge2$ and let $E=\binom{[n]}{2}$ be the set of pairs of vertices. A graph
+on the vertex set $[n]=\{1,\dots,n\}$ is identified with its set of edges
+$G\subseteq E$. A \emph{graph property} is a family $P\subseteq 2^E$ that is
+invariant under the permutations of $[n]$; it is \emph{monotone} if it is
+closed under adding edges, and \emph{nontrivial} if $\emptyset\ne P\ne 2^E$. A
+(deterministic) \emph{decision tree} for $P$ decides whether an unknown graph
+$G$ belongs to $P$ by a sequence of queries ``is $e\in G$?'', where the pair
+$e$ queried next may depend on the answers so far. We assume throughout that a
+decision tree never queries the same pair twice on one branch. Nothing is lost:
+a repeated query can be removed, together with the subtree for the answer that
+contradicts the earlier one, and this changes neither the output nor, on any
+input, the set of pairs that are queried. With this convention every branch is
+followed by some input, and the \emph{depth} of the tree, the largest number
+of queries made on an input, is the length of its longest branch. Querying all
+pairs decides any property, so there is always a decision tree of depth
+$\binom n2$. The property $P$ is \emph{evasive} if no decision tree for $P$ has
+smaller depth; equivalently, if every decision tree for $P$ queries all
+$\binom n2$ pairs on at least one input. The Aanderaa--Karp--Rosenberg
+conjecture, or evasiveness conjecture, asserts that every nontrivial monotone
+graph property is evasive. Kahn, Saks and Sturtevant~\cite{KSS} proved it when
+$n$ is a prime power and when $n=6$. To our knowledge it is open for every
+other~$n$, the smallest being $n=10$~\cite{AB,WP}. For background
+see~\cite{Miller,BMZ}.
+
+This paper treats conditions on the degrees. For $1\le k\le n$ and
+$1\le d\le n-1$ let
+\[
+  P_{n,k,d}=\bigl\{G\subseteq E:\ \text{at least $k$ vertices of $G$ have degree
+  at least $d$}\bigr\},
+\]
+the property that the $k$-th largest degree is at least~$d$. Each $P_{n,k,d}$
+is a nontrivial monotone graph property; $P_{n,1,d}$ and $P_{n,n,d}$ say that
+the maximum degree, respectively the minimum degree, is at least~$d$.
+
+\begin{theorem}\label{thm:main}
+For all integers $n\ge2$, $1\le k\le n$ and $1\le d\le n-1$, the property
+$P_{n,k,d}$ is evasive.
+\end{theorem}
+
+The case that prompted this work is $(k,d)=(5,4)$, a necessary condition for
+containing~$K_5$ (see Example~\ref{ex:ten} and Remarks~\ref{rem:euler}
+to~\ref{rem:strategy}). It is far from sufficient: $K_{4,4}$ satisfies it and
+contains no triangle. That containing a complete graph of given order is
+evasive is a theorem of Bollob\'as~\cite{Bol76}.
+
+The proof uses the topological method of~\cite{KSS} in its simplest form, with
+cyclic groups only. Let
+\[
+  \Delta_{n,k,d}=2^E\setminus P_{n,k,d}
+\]
+be the family of graphs with fewer than $k$ vertices of degree at least~$d$. It
+is closed under deleting edges, that is, it is an abstract simplicial complex
+with ground set~$E$. A permutation $\sigma$ of $[n]$ acts on $E$ and on graphs,
+and the graphs $G$ with $\sigma G=G$ are the unions of orbits of $\sigma$
+on~$E$. Write $o_\sigma(G)$ for the number of orbits contained in such a $G$,
+and put
+\begin{equation}\label{eq:S}
+  S_{n,k,d}(\sigma)=\sum_{\substack{G\in\Delta_{n,k,d}\\ \sigma G=G}}
+  (-1)^{o_\sigma(G)} .
+\end{equation}
+If $P_{n,k,d}$ is not evasive then $S_{n,k,d}(\sigma)=0$ for every $\sigma$
+(Proposition~\ref{prop:test}). Theorem~\ref{thm:main} therefore follows from
+the next result.
+
+\begin{theorem}\label{thm:sums}
+Let $n\ge2$, $1\le k\le n$ and $1\le d\le n-1$.
+\begin{enumerate}[label=\textup{(\alph*)},nosep]
+\item If $\sigma$ is an $n$-cycle, then
+ $S_{n,k,d}(\sigma)=(-1)^j\binom{\lfloor n/2\rfloor-1}{j}$ with
+ $j=\lfloor (d-1)/2\rfloor$ when $n$ or $d$ is odd, and $S_{n,k,d}(\sigma)=0$
+ when $n$ and $d$ are both even.
+\item If $n=2m$ and $d$ are both even and $\sigma$ is a product of two disjoint
+ $m$-cycles, then $S_{n,k,d}(\sigma)\ne0$.
+\end{enumerate}
+\end{theorem}
+
+The binomial coefficient in (a) is positive because
+$0\le j\le\lfloor n/2\rfloor-1$. The value in (b) is given in
+Proposition~\ref{prop:two}, and its sign in Proposition~\ref{prop:neg}.
+The numbers $S_{n,k,d}(\sigma)$ give more than Theorem~\ref{thm:main}.
+
+\begin{corollary}\label{cor:acyclic}
+For every permutation $\sigma$ of $[n]$, the reduced rational homology of the
+complex $\Delta_{n,k,d}$ has total dimension at least $|S_{n,k,d}(\sigma)|$. In
+particular $\Delta_{n,k,d}$ is not $\Q$-acyclic, and so it is neither
+contractible nor collapsible.
+\end{corollary}
+
+Here homology is that of the augmented chain complex, with the empty face in
+degree~$-1$. With this convention the complex $\{\emptyset\}$, which occurs for
+$d=1$ and $k\le2$, has reduced homology $\Q$ in degree~$-1$.
+
+\begin{corollary}\label{cor:count}
+Let $\cT$ be a decision tree for $P_{n,k,d}$ and let $\sigma$ be a permutation
+of~$[n]$. Then $\cT$ queries all $\binom n2$ pairs on at least
+$|S_{n,k,d}(\sigma)|$ graphs in $P_{n,k,d}$ and on at least
+$|S_{n,k,d}(\sigma)|$ graphs not in $P_{n,k,d}$.
+\end{corollary}
+
+For $(n,k,d)=(10,5,4)$, for example, the identity permutation gives at least
+$620{,}815{,}104$ graphs of each kind (Remark~\ref{rem:euler}).
+
+\subsection*{The method, and why it stops here}
+
+Nothing in the technique is new. Proposition~\ref{prop:test} is the fixed
+point argument of~\cite{KSS} for a cyclic group. Evaluating a signed count of
+invariant graphs for a well-chosen group that is not transitive on the
+vertices is also the strategy of Chakrabarti, Khot and Shi~\cite{CKS} and of
+Babai, Banerjee, Kulkarni and Naik~\cite{BBKN}. In those papers the difficulty
+is to find groups whose invariant graphs can be controlled for the property at
+hand, and this is where the arithmetic of $n$ enters. Here two facts make the
+count easy for every~$n$. The property depends only on the degree sequence.
+And a graph that is invariant under an $n$-cycle is regular, while a graph that
+is invariant under two disjoint $n/2$-cycles has one degree on each of the two
+cycles. Membership in the property can therefore be read off from one or two
+numbers, and the signed count collapses to a sum of binomial coefficients.
+
+This is why the proof is short, and it is also why it does not go further. For
+a property such as containing a given subgraph, the invariant graphs in the
+property are in general not described by their degrees, and nothing forces
+either of the two signed counts to be nonzero. Containing a triangle, on six
+vertices, is an example. Under a $6$-cycle the orbits on the pairs are a
+hexagon, a pair of disjoint triangles and a perfect matching, and the first
+two are both $2$-regular. The invariant graphs without a triangle are the four
+unions of the hexagon and the matching, with signed count $(1-1)^2=0$. Under
+two disjoint $3$-cycles they are the eight unions of the three matchings
+between the two cycles, with signed count $(1-1)^3=0$. So both counts vanish,
+although the property is evasive~\cite{Bol76,KSS}. (For this property other
+permutations do give a nonzero count; the identity gives~$3$.)
+
+The argument of~\cite{KSS} for prime powers avoids any count by using the
+affine group of a field with $n$ elements, which is doubly transitive on the
+vertices, so that the only invariant graphs are the empty and the complete
+graph. The fixed point theorem of Oliver~\cite{Oliver} on which it rests
+requires a group $\Gamma$ with subgroups $\Gamma_1\lhd\Gamma_2\lhd\Gamma$ such
+that $\Gamma_1$ is a $p$-group, $\Gamma_2/\Gamma_1$ is cyclic and
+$\Gamma/\Gamma_2$ is a $q$-group, for primes $p$ and~$q$
+(see~\cite[Section~2.3]{BBKN}). Such a group is solvable, and a solvable group
+of permutations of the vertices that is transitive on the pairs exists only
+when $n$ is a prime power. Indeed, for $n\ge3$ a minimal normal subgroup $N$ of
+such a group is a $p$-group for some prime~$p$. The pairs that lie inside an
+orbit of $N$ form an invariant set of pairs, which is not empty; so $N$ is
+transitive on the vertices and $n$ is a power of~$p$. That argument is
+therefore not available for $n=10$, and the present method says nothing about
+the general conjecture there. Proposition~\ref{prop:degseq} records how far
+the count for one cycle reaches.
+
+\subsection*{Earlier work}
+
+\emph{Orders.} By~\cite{KSS}, Theorem~\ref{thm:main} was known when $n$ is a
+prime power and when $n=6$. For $n=10$ it follows from a theorem in a preprint
+of Engstr\"om~\cite[Theorem~14]{Eng}. He determines six possible patterns for
+the set of vertex-transitive graphs in $2^E\setminus P$ when $P$ is a
+nontrivial monotone property on $10$ vertices that is not evasive. In each
+pattern exactly one of two $4$-regular graphs belongs to $2^E\setminus P$:
+$K_{5,5}$ minus a perfect matching, and $2K_5$ (the circulant graphs on
+$\Z_{10}$ with distances $\{1,3\}$ and $\{2,4\}$, called $G_{1,3}$ and
+$G_{2,4}$ there). But $\Delta_{10,k,d}$ contains both or neither. So,
+granting~\cite{Eng}, Theorem~\ref{thm:main} is not new for $n\le11$. In a
+preprint of December 2026, Wu and Peng~\cite{WP} sharpen the restrictions at
+$n=10$ and show, for $n=ps$
+with $s$ a prime power and $p\in\{2,3\}$ (and for certain other primes~$p$),
+that $2^E\setminus P$ contains exactly one of the graphs $pK_s$ and its
+complement when $P$ is not evasive~\cite[Theorem~3]{WP}. Since $pK_s$ is
+$(s-1)$-regular and its complement is $(p-1)s$-regular, this would give
+Theorem~\ref{thm:main} for those $n$ whenever $d<s$ or $d>(p-1)s$. We have not
+checked the proofs in~\cite{Eng} and~\cite{WP}.
+
+\emph{Small parameters.} Several pairs $(k,d)$ were known for every~$n$.
+Evasiveness is preserved by duality (Section~\ref{sec:test}), and the dual of
+$P_{n,k,d}$ is $P_{n,\,n+1-k,\,n-d}$ by~\eqref{eq:dual}; so each case below
+comes with its dual.
+\begin{itemize}[nosep,leftmargin=1.6em]
+\item Best, van Emde Boas and Lenstra~\cite[Examples 11, 13, 14]{BvEBL} treated
+ $d=1$, for all~$k$, and $(k,d)=(1,2)$, $(1,n-1)$. The duals are $d=n-1$, for
+ all~$k$, and $(k,d)=(n,n-2)$.
+\item In an abstract of 1984, Triesch~\cite{TriSLC} announced that the methods
+ of~\cite{KSS} give the evasiveness of every nontrivial property closed under
+ deleting edges all of whose graphs are planar, or all of whose graphs have girth
+ greater than~$5$, and of the conditions ``maximum degree at most~$c$'',
+ ``maximum degree at least~$c$'', and the same two for the minimum degree, with
+ no restriction on $n$ stated. The degree conditions are the cases $k=1$ and
+ $k=n$ of Theorem~\ref{thm:main}. The first statement covers
+ $\Delta_{n,k,d}$ for $k\le5$ and $d\le3$: a graph with at most four vertices
+ of degree at least $3$ contains no subdivision of $K_5$ or $K_{3,3}$, so it is
+ planar. The abstract contains no proofs.
+\item By their abstracts, Triesch's later papers prove evasiveness for the
+ nontrivial properties closed under deleting edges that contain no graph of
+ girth less than~$5$~\cite{Tri94}, and for those that consist of bipartite
+ graphs only~\cite{Tri96}. Either result covers $\Delta_{n,k,d}$ for $k\le3$ and
+ $d\le2$, whose members are forests.
+\end{itemize}
+
+\emph{Large $n$.} The graphs in $\Delta_{n,k,d}$ have at most
+$\tfrac12\bigl((k-1)(n-1)+(d-1)(n-k+1)\bigr)<\tfrac12(k+d)n$ edges. Babai,
+Banerjee, Kulkarni and Naik~\cite[Theorem~1.4(c)]{BBKN} proved that the
+nontrivial properties closed under deleting edges whose graphs have at most
+$c\,n\log n$ edges, for a certain constant $c>0$, are evasive for all
+sufficiently large~$n$, and Shparlinski~\cite[Theorem~1]{Shp} raised the bound
+on the number of edges to $n^{5/4+o(1)}$. Hence Theorem~\ref{thm:main} was
+known for all sufficiently large $n$ when $k+d\le n^{1/4-\varepsilon}$, for any
+fixed $\varepsilon>0$, and by duality when
+$(n+1-k)+(n-d)\le n^{1/4-\varepsilon}$; in particular it was known for fixed
+$k$ and~$d$. By~\cite[Theorem~1.4(d)]{BBKN} the same conclusion holds for the
+nontrivial properties closed under deleting edges whose graphs have no cycle of
+length greater than $(1-\varepsilon)n/4$. This covers $d\le2$ and
+$k\le(1-\varepsilon)n/4$, since a graph in $\Delta_{n,k,2}$ has no cycle of
+length $k$ or more. For fixed $k$ and $d$ there are also results on subgraph
+containment: $P_{n,1,d}$ is the property of containing the star $K_{1,d}$, and
+containing a fixed bipartite graph is evasive for all sufficiently
+large~$n$~\cite[Theorem~5.3]{CKS}. In general the
+minimal graphs in $P_{n,k,d}$ have at most $kd$ edges
+(Remark~\ref{rem:cert}), so $P_{n,k,d}$ is the property of containing one of
+finitely many graphs, for which evasiveness for large $n$ is also stated in
+the preprint~\cite{Shi}. These results give nothing for a particular~$n$, nor
+for $k$ and $d$ in the middle range.
+
+To summarize: every pair $(k,d)$ was covered for $n\le11$ (for $n=10$
+granting~\cite{Eng}), and some pairs for every~$n$; we know of no earlier
+proof for all $n$, $k$ and $d$, or, for instance, for $(n,k,d)=(12,5,4)$.
+
+\emph{The complexes.} $\Delta_{n,1,d}$ is the complex of graphs of maximum
+degree at most $d-1$, a bounded degree complex (the matching complex for
+$d=2$). In general $\Delta_{n,k,d}$ consists of the graphs in which some
+$n-k+1$ vertices have degree at most $d-1$; in the terminology of
+Jonsson~\cite[Section~12.2]{JonT} it is the partially bounded degree complex
+$\mathsf{PBD}_n^{\lambda;\,n-k+1}$ with $\lambda=(d-1,\dots,d-1)$. For the
+analogous complexes of graphs with loops,
+Dong~\cite{Dong,DongJA} characterized collapsibility, which there is
+equivalent to $\Q$-acyclicity, and reduced the partially bounded case to the
+bounded one~\cite[Theorems 12.14 and 12.21]{JonT}. For simple graphs less is
+known. For instance, \cite[Section~12.3]{JonT} gives the Euler characteristic
+of the complex of graphs of maximum degree at most $c$ only for $c\le2$ and
+$c\ge n-3$, and Singh~\cite[Theorem~1.1]{Singh} showed that $\Delta_{n,1,n-1}$
+is homotopy equivalent to a wedge of $n-1$ spheres for $n\ge3$.
+See~\cite{Wachs} for a survey. Corollary~\ref{cor:acyclic} shows that none of
+the complexes $\Delta_{n,k,d}$ of simple graphs is $\Q$-acyclic.
+
+\emph{Recent work.} Three recent preprints on Hexagon state evasiveness
+results for other explicit families: containing a cycle of prescribed length,
+for all $n$~\cite{Ganz1}; nontrivial properties preserved by homomorphisms,
+for all $n$~\cite{Ganz2}; and containing a graph of a fixed finite family, for
+large $n$~\cite{Shi}. We have not checked them. Degree thresholds are in
+general not of the first two kinds. Questions
+about degrees that are not monotone, such as the existence of a vertex of
+given degree, are studied in~\cite{GJR}.
+
+\emph{Literature not consulted.} We have not consulted Chapter~VIII of
+Bollob\'as's book~\cite{BolB}, the classical account of evasiveness in graph
+theory; Triesch's dissertation~\cite{TriDiss}, where the proofs of the results
+announced in~\cite{TriSLC} are most likely to be found; the full text
+of~\cite{Tri94,Tri96}, of which we have seen only the abstracts; the paper of
+Milner and Welsh~\cite{MW}; or Dong's work~\cite{Dong,DongJA}, which we cite
+through~\cite{JonT}. Jonsson's work was read in its thesis
+version~\cite{JonT}, and the numbers of theorems and sections are those of the
+thesis, not of the monograph~\cite{JonB}. We therefore do not know how Triesch
+proved the cases $k\in\{1,n\}$, nor whether his arguments extend to $1<k<n$.
+We found no statement of Theorem~\ref{thm:main} for all $k$ in the sources that
+we did consult.
+
+\section{The cyclic test}\label{sec:test}
+
+In this section $E$ is any finite set, the ground set, and
+$\Delta\subseteq 2^E$ is closed under taking subsets. Not every element of $E$
+need belong to a member of~$\Delta$. A decision tree for $\Delta$ queries
+elements of $E$ and decides whether the input $F\subseteq E$ belongs
+to~$\Delta$; as in Section~\ref{sec:intro}, it never repeats a query on a
+branch. Let $\sigma$ be a permutation of $E$ with $\sigma(\Delta)=\Delta$. The
+sets $F$ with $\sigma F=F$ are the unions of orbits of~$\sigma$; with
+$o_\sigma(F)$ the number of orbits contained in $F$, put
+\[
+  S_\Delta(\sigma)=\sum_{\substack{F\in\Delta\\ \sigma F=F}}(-1)^{o_\sigma(F)} .
+\]
+For $E=\binom{[n]}2$ and $\Delta=\Delta_{n,k,d}$ this is~\eqref{eq:S}.
+
+\begin{proposition}[Cyclic test]\label{prop:test}
+If some decision tree for $\Delta$ has depth less than $|E|$, then
+$S_\Delta(\sigma)=0$ for every permutation $\sigma$ of $E$ that
+preserves~$\Delta$.
+\end{proposition}
+
+In topological terms, if $\Delta\ne\emptyset$, a decision tree of depth less
+than $|E|$ makes $\Delta$ collapsible, hence $\Q$-acyclic~\cite{KSS}. The fixed
+point set of $\sigma$ on the geometric realization of $\Delta$ has a simplex of
+dimension $o_\sigma(F)-1$ for each nonempty $\sigma$-invariant $F\in\Delta$,
+spanned by the barycentres of the orbits contained in~$F$. So
+$-S_\Delta(\sigma)$ is its reduced Euler characteristic, which vanishes by the
+Lefschetz trace formula. This is the case of a cyclic group in the fixed point
+theorem of Oliver~\cite{Oliver} on which~\cite{KSS} rests. We give a direct
+proof in three steps.
+
+\begin{proof}
+\emph{Step 1: a pairing.} Let $\cT$ be a decision tree for $\Delta$ of depth
+less than~$|E|$. Draw $\cT$ with the branch for the answer ``absent'' on the
+left at every query, and order the leaves from left to right. On the branch to
+a leaf $\lambda$ fewer than $|E|$ elements are queried; choose an element
+$u_\lambda\in E$ that is not. If $F$ reaches $\lambda$ then so does the set
+obtained from $F$ by adding or removing $u_\lambda$, and the two sets receive
+the same answer. Hence $\Delta$ is partitioned into pairs
+$\{F,\,F\cup\{u_\lambda\}\}$ with $u_\lambda\notin F$, where $\lambda$ is the
+leaf reached by both. We call $F$ the lower and $F\cup\{u_\lambda\}$ the upper
+member of the pair, and say that the pair lies at~$\lambda$. Let $N$ be the
+number of pairs, so $|\Delta|=2N$.
+
+\emph{Step 2: exactness.} Fix a linear order on $E$ and let $V$ be the rational
+vector space with basis the symbols $[F]$, $F\in\Delta$. For distinct elements
+$e_1,\dots,e_j$ with $F=\{e_1,\dots,e_j\}\in\Delta$ write
+$[e_1,\dots,e_j]=\pm[F]$, with the sign of the permutation that sorts
+$e_1,\dots,e_j$. Define $\bd\colon V\to V$ by $\bd[\emptyset]=0$ and
+\[
+  \bd[e_1,\dots,e_j]=\sum_{i=1}^{j}(-1)^{i-1}
+  [e_1,\dots,\widehat{e_i},\dots,e_j] .
+\]
+When the elements are listed in another order, both sides change by the sign
+of the reordering, so $\bd$ is a well-defined linear map. Then $\bd\bd=0$. Let
+$M$ be the $N\times N$ matrix whose entry at an upper member $U$ and a lower
+member $F$ is the coefficient of $[F]$ in $\bd[U]$. If $U$ and $F$ form a pair,
+this entry is~$\pm1$. Suppose that it is nonzero for some $U$ lying at
+$\lambda$ and some $F$ from another pair. Then $F=U\setminus\{e\}$ with
+$e\ne u_\lambda$, so $u_\lambda\in F$. Every input that reaches $\lambda$ and
+contains $u_\lambda$ is an upper member, so $F$ does not reach~$\lambda$. As
+$U$ and $F$ differ only in~$e$, their branches in $\cT$ separate at a query
+of~$e$, where $F$ goes left and $U$ goes right; hence the leaf of $F$ is to the
+left of~$\lambda$. Listing the pairs in the order of their leaves, with pairs
+at the same leaf in any order, therefore makes $M$ triangular with diagonal
+entries~$\pm1$, and $\rank\bd\ge N$. Hence
+$\dim\ker\bd=2N-\rank\bd\le N\le\dim\im\bd$, and as $\im\bd\subseteq\ker\bd$ it
+follows that $\im\bd=\ker\bd$.
+
+\emph{Step 3: a trace.} Define $\tau\colon V\to V$ by
+$\tau[e_1,\dots,e_j]=(-1)^j[\sigma e_1,\dots,\sigma e_j]$. Then
+$\tau\bd=-\bd\tau$. Put $Z=\ker\bd=\im\bd$. Then $\tau Z\subseteq Z$, and the
+isomorphism $V/Z\to Z$ induced by $\bd$ carries the action of $\tau$ on $V/Z$
+to the action of $-\tau$ on~$Z$. Therefore
+\[
+  \tr\tau=\tr(\tau|_Z)+\tr(\tau|_{V/Z})=\tr(\tau|_Z)-\tr(\tau|_Z)=0 .
+\]
+On the other hand $[F]$ occurs in $\tau[F]$ only if $\sigma F=F$, and then with
+coefficient $(-1)^{|F|}$ times the sign of $\sigma$ as a permutation of~$F$.
+An orbit of length $\ell$ contributes $(-1)^\ell$ to the first factor and
+$(-1)^{\ell-1}$ to the second, so the coefficient is $(-1)^{o_\sigma(F)}$ and
+$\tr\tau=S_\Delta(\sigma)$.
+\end{proof}
+
+$(V,\bd)$ is the augmented simplicial chain complex of $\Delta$ over~$\Q$, with
+$[\emptyset]$ in degree~$-1$, and $\ker\bd/\im\bd$ is the reduced rational
+homology of~$\Delta$, summed over all degrees. The proof gives more than the
+proposition.
+
+\begin{proposition}[Quantitative form]\label{prop:quant}
+Let $\cT$ be a decision tree for $\Delta$, and let $u$ be the number of sets
+$F\in\Delta$ on which $\cT$ queries every element of~$E$. Then, for every
+permutation $\sigma$ of $E$ that preserves~$\Delta$,
+\[
+  |S_\Delta(\sigma)|\ \le\ \dim_\Q\bigl(\ker\bd/\im\bd\bigr)\ \le\ u .
+\]
+In particular, if $S_\Delta(\sigma)\ne0$ for some such $\sigma$, then $\Delta$
+is not $\Q$-acyclic.
+\end{proposition}
+
+\begin{proof}
+In Step~1 pair only the sets in $\Delta$ that reach a leaf at which fewer than
+$|E|$ elements have been queried. Each of the other sets in $\Delta$ is the
+only input that reaches its leaf, and there are $u$ of them; so
+$|\Delta|=2N+u$. Step~2 applies to the $N$ pairs without change and gives
+$\rank\bd\ge N$. Put $Z=\ker\bd$, $B=\im\bd\subseteq Z$ and $H=Z/B$. Then
+$\dim H=(2N+u-\rank\bd)-\rank\bd\le u$. In Step~3, $\tau$ preserves $Z$ and
+$B$, and $\bd$ induces an isomorphism $V/Z\to B$ that carries $\tau$ to
+$-\tau$. Therefore
+\[
+  S_\Delta(\sigma)=\tr\tau=\tr(\tau|_B)+\tr(\tau|_H)+\tr(\tau|_{V/Z})
+  =\tr(\tau|_H) .
+\]
+Since $\sigma$ has finite order, so has $\tau$. Its eigenvalues on
+$H\otimes\mathbb{C}$ are roots of unity, and $|\tr(\tau|_H)|\le\dim H$.
+\end{proof}
+
+The second inequality is the bound of Forman~\cite{Forman} and
+Jonsson~\cite{JonEJC} on the number of inputs that a decision tree cannot
+decide early, here obtained from the triangular matrix of Step~2. For
+$\sigma=\id$ the resulting bound $|S_\Delta(\id)|\le u$ is elementary: at a
+leaf with an unqueried element the sets of even and of odd size cancel.
+
+The signed sums of a property and of its dual agree up to sign. Let
+$P\subseteq2^E$ be closed under taking supersets and let
+$P^*=\{F\subseteq E: E\setminus F\notin P\}$ be its dual. Write
+$\Delta=2^E\setminus P$ and $\Delta^*=2^E\setminus P^*$. Exchanging the two
+branches at every query of a decision tree for $\Delta$, and the two outputs,
+gives a decision tree for $\Delta^*$ that follows on $E\setminus F$ the mirror
+image of the branch of~$F$. So the least depth of a decision tree is the same
+for $\Delta$ and for $\Delta^*$, and the new tree queries every element on
+$E\setminus F$ if and only if the old one does on~$F$.
+
+\begin{lemma}[Duality]\label{lem:dual}
+Let $E\ne\emptyset$ and let $\sigma$ be a permutation of $E$ preserving~$P$.
+Then $S_{\Delta^*}(\sigma)=(-1)^{o+1}S_\Delta(\sigma)$, where $o$ is the number
+of orbits of $\sigma$ on~$E$.
+\end{lemma}
+
+\begin{proof}
+A set $F$ lies in $\Delta^*$ if and only if $E\setminus F\in P$, and
+$o_\sigma(F)=o-o_\sigma(E\setminus F)$ when $\sigma F=F$. The sum of
+$(-1)^{o_\sigma(H)}$ over all $2^o$ invariant sets $H$ is $(1-1)^o=0$. Hence
+\[
+  S_{\Delta^*}(\sigma)=(-1)^o\sum_{\substack{H\in P\\ \sigma H=H}}
+  (-1)^{o_\sigma(H)}=(-1)^o\bigl(0-S_\Delta(\sigma)\bigr). \qedhere
+\]
+\end{proof}
+
+For degree thresholds the dual is again a degree threshold. A vertex of degree
+$c$ in $G$ has degree $n-1-c$ in the complement of~$G$, so $G$ has at least $k$
+vertices of degree at least $d$ if and only if its complement has fewer than
+$n+1-k$ vertices of degree at least $n-d$. Thus
+\begin{equation}\label{eq:dual}
+  P_{n,k,d}^{\,*}=P_{n,\,n+1-k,\,n-d} .
+\end{equation}
+
+\section{One cycle}\label{sec:one}
+
+From here on, $\binom ab=0$ unless $0\le b\le a$. Let $q\ge2$ and let $\rho$ be
+the rotation $a\mapsto a+1$ of $\Z_q$, acting on the pairs of elements
+of~$\Z_q$. Its orbits are the classes
+\[
+  C_h=\bigl\{\{a,a+h\}: a\in\Z_q\bigr\},\qquad 1\le h\le\lfloor q/2\rfloor .
+\]
+For $h<q/2$ the graph $C_h$ is $2$-regular; if $q$ is even, $C_{q/2}$ is a
+perfect matching. Hence every $\rho$-invariant graph is regular: if it contains
+$i$ of the $2$-regular orbits, its degree is $2i$, or $2i+1$ if it also
+contains~$C_{q/2}$. For an integer $u$ let
+\[
+  A_q(u)=\sum_G(-1)^{o_\rho(G)},
+\]
+the sum over the $\rho$-invariant graphs $G$ on $\Z_q$ that are regular of
+degree less than~$u$.
+
+\begin{lemma}\label{lem:one}
+Let $q\ge2$ and $r=\lfloor q/2\rfloor$. Then $A_q(u)=0$ if $u\le0$, or if $q$
+and $u$ are both even. Otherwise
+\[
+  A_q(u)=(-1)^j\binom{r-1}{j},\qquad j=\lfloor (u-1)/2\rfloor .
+\]
+In particular $A_q(u)\ne0$ for $1\le u\le q-1$, unless $q$ and $u$ are both
+even.
+\end{lemma}
+
+\begin{proof}
+For $u\le0$ the sum is empty; let $u\ge1$. If $q=2r+1$, there are $r\ge1$
+orbits, all $2$-regular, and
+$A_q(u)=\sum_{i=0}^{j}(-1)^i\binom ri=(-1)^j\binom{r-1}{j}$, by induction on
+$j$ with Pascal's rule. If $q=2r$, there are $r-1$ orbits that are $2$-regular
+and the matching~$C_r$. Adding or removing $C_r$ changes the sign of a graph
+and changes its degree between $2i$ and $2i+1$. So the graphs with $2i+1<u$
+cancel in pairs, and there remain the graphs of degree $2i$ without $C_r$ for
+which $2i<u\le 2i+1$. There are none if $u$ is even, and if $u=2j+1$ there are
+$\binom{r-1}{j}$ of them, each of sign $(-1)^j$. Finally, if
+$1\le u\le q-1$ and $q$, $u$ are not both even, then $0\le j\le r-1$.
+\end{proof}
+
+\begin{proof}[Proof of Theorem~\ref{thm:sums}(a)]
+Identify $[n]$ with $\Z_n$ so that $\sigma=\rho$. A $\sigma$-invariant graph is
+regular, of degree $c$ say; its number of vertices of degree at least $d$ is
+$n$ if $c\ge d$ and $0$ otherwise. As $1\le k\le n$, the graph lies in
+$\Delta_{n,k,d}$ if and only if $c<d$. Hence $S_{n,k,d}(\sigma)=A_n(d)$, and
+Lemma~\ref{lem:one} applies.
+\end{proof}
+
+\section{Two cycles}\label{sec:two}
+
+Let $n=2m$ with $m\ge2$. Take $\Z_m\times\{0,1\}$ as the vertex set and let
+$\sigma(a,i)=(a+1,i)$, a product of two disjoint $m$-cycles. Call
+$\Z_m\times\{i\}$ side~$i$. The pairs inside side $i$ form the orbits
+$C_h^{(i)}$, $1\le h\le\lfloor m/2\rfloor$, copies of the orbits of
+Section~\ref{sec:one} with $q=m$. The pairs that join the two sides form $m$
+orbits
+\[
+  M_b=\bigl\{\{(a,0),(a+b,1)\}: a\in\Z_m\bigr\},\qquad b\in\Z_m ,
+\]
+each of them a perfect matching (Figure~\ref{fig:orbits}). In all, $\sigma$ has
+$2\lfloor m/2\rfloor+m$ orbits on~$E$. So a $\sigma$-invariant graph $G$
+consists of $\rho$-invariant graphs $G_0$ and $G_1$ on the two sides, regular
+of degrees $c_0$ and $c_1$ say, together with $t$ of the matchings $M_b$; then
+\begin{equation}\label{eq:sides}
+  \text{every vertex of side $i$ has degree $c_i+t$,\qquad and\qquad}
+  o_\sigma(G)=o_\rho(G_0)+o_\rho(G_1)+t .
+\end{equation}
+
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}[x=1cm,y=1cm,
+  vtx/.style={circle,fill=black,inner sep=0pt,minimum size=3.6pt},
+  grey/.style={draw=black!38,line width=0.9pt},
+  dark/.style={draw=black,line width=1.3pt}]
+ % (a) one 10-cycle: the 2-regular orbit C_1 and the antipodal matching C_5
+ \begin{scope}
+  \foreach \i in {0,...,9} { \draw[grey] (90-36*\i:1.35) -- (54-36*\i:1.35); }
+  \foreach \i in {0,...,4} { \draw[dark] (90-36*\i:1.35) -- (270-36*\i:1.35); }
+  \foreach \i in {0,...,9} { \node[vtx] at (90-36*\i:1.35) {}; }
+  \node[font=\small] at (0,-1.85) {(a)\ \ one $10$-cycle};
+ \end{scope}
+ % (b) two 5-cycles: inner orbits on the two sides and the cross orbit M_0
+ \begin{scope}[shift={(4.7,0)}]
+  \foreach \i in {0,...,4} { \draw[grey] (90-72*\i:1.35) -- (18-72*\i:1.35); }
+  \foreach \i in {0,...,4} { \draw[grey] (90-72*\i:0.62) -- (-54-72*\i:0.62); }
+  \foreach \i in {0,...,4} { \draw[dark] (90-72*\i:1.35) -- (90-72*\i:0.62); }
+  \foreach \i in {0,...,4} { \node[vtx] at (90-72*\i:1.35) {}; \node[vtx] at (90-72*\i:0.62) {}; }
+  \node[font=\small] at (0,-1.85) {(b)\ \ two $5$-cycles: $M_0$};
+ \end{scope}
+ % (c) two 5-cycles: another cross orbit
+ \begin{scope}[shift={(9.4,0)}]
+  \foreach \i in {0,...,4} { \draw[grey] (90-72*\i:1.35) -- (18-72*\i:1.35); }
+  \foreach \i in {0,...,4} { \draw[grey] (90-72*\i:0.62) -- (-54-72*\i:0.62); }
+  \foreach \i in {0,...,4} { \draw[dark] (90-72*\i:1.35) -- (18-72*\i:0.62); }
+  \foreach \i in {0,...,4} { \node[vtx] at (90-72*\i:1.35) {}; \node[vtx] at (90-72*\i:0.62) {}; }
+  \node[font=\small] at (0,-1.85) {(c)\ \ two $5$-cycles: $M_1$};
+ \end{scope}
+\end{tikzpicture}
+\caption{Edge orbits for $n=10$. (a) Under a $10$-cycle: the $2$-regular orbit
+$C_1$ (grey) and the antipodal matching $C_5$ (black). (b), (c) Under two
+$5$-cycles, which rotate the outer and the inner vertices: the orbits
+$C_1^{(0)}$ and $C_2^{(1)}$ inside the two sides (grey) and a cross orbit
+(black), $M_0$ in (b) and $M_1$ in (c). Adding a cross orbit that is not yet
+present to an invariant graph raises every degree by one.}
+\label{fig:orbits}
+\end{figure}
+
+\begin{proposition}\label{prop:two}
+Let $n=2m\ge4$ and let $\sigma$ be as above. For $1\le k\le n$ and
+$1\le d\le n-1$,
+\[
+  S_{n,k,d}(\sigma)=\begin{cases} Q_m(d) & \text{if } k\le m,\\
+  -Q_m(d) & \text{if } k>m,\end{cases}
+  \qquad\text{where}\qquad
+  Q_m(d)=\sum_{t=0}^{m}(-1)^t\binom mt A_m(d-t)^2 .
+\]
+\end{proposition}
+
+\begin{proof}
+By~\eqref{eq:sides}, the number of vertices of $G$ of degree at least $d$ is
+$m$ times the number of sides $i$ with $c_i+t\ge d$. Fix a set of $t$
+matchings. If $k\le m$, then $G\in\Delta_{n,k,d}$ if and only if $c_0<d-t$ and
+$c_1<d-t$, and the signed number of such $G$ is $(-1)^tA_m(d-t)^2$. If $k>m$,
+then $G\in\Delta_{n,k,d}$ if and only if $c_0<d-t$ or $c_1<d-t$. By
+inclusion--exclusion the signed number of such $G$ is
+$(-1)^t\bigl(2A_m(d-t)\cdot0-A_m(d-t)^2\bigr)$, where $0$ is the signed number
+of all $\rho$-invariant graphs on one side; it vanishes because $\rho$ has at
+least one orbit. Summing over the $\binom mt$ sets of $t$ matchings gives the
+claim.
+\end{proof}
+
+\begin{proposition}\label{prop:neg}
+Let $m\ge2$.
+\begin{enumerate}[label=\textup{(\roman*)},nosep]
+\item $Q_m(2m-d)=(-1)^m\,Q_m(d)$ for $1\le d\le 2m-1$.
+\item If $d$ is even and $2\le d\le m$, then $Q_m(d)<0$.
+\end{enumerate}
+Consequently $Q_m(d)\ne0$ for every even $d$ with $2\le d\le 2m-2$. It is
+negative, except that it is positive when $m$ is odd and $d>m$.
+\end{proposition}
+
+\begin{proof}
+(i) By~\eqref{eq:dual} the dual of $P_{n,1,d}$ is $P_{n,n,n-d}$, and $\sigma$
+has $2\lfloor m/2\rfloor+m$ orbits on~$E$, a number of the parity of~$m$. So
+Lemma~\ref{lem:dual} gives $S_{n,n,n-d}(\sigma)=(-1)^{m+1}S_{n,1,d}(\sigma)$,
+which by Proposition~\ref{prop:two} reads $-Q_m(2m-d)=(-1)^{m+1}Q_m(d)$.
+
+(ii) Suppose first that $m$ is even. By Lemma~\ref{lem:one}, $A_m(d-t)=0$ for
+even $t$, so $Q_m(d)=-\sum_{t\text{ odd}}\binom mt A_m(d-t)^2\le0$. The term
+$t=1$ is negative, because $d-1$ is odd and $1\le d-1\le m-1$.
+
+Now let $m=2r+1$ and $d=2s$, so that $r\ge1$ and $1\le s\le r$. By
+Lemma~\ref{lem:one},
+\[
+  A_m(d-2i)^2=A_m(d-2i-1)^2=B_i:=\binom{r-1}{s-1-i}^{2}\qquad(i\ge0),
+\]
+both sides being $0$ for $i\ge s$. Pairing the terms $t=2i$ and $t=2i+1$ gives
+\[
+  Q_m(d)=\sum_{i=0}^{r}D_iB_i,\qquad D_i=\binom m{2i}-\binom m{2i+1} .
+\]
+By the symmetry of the binomial coefficients, $D_{r-i}=-D_i$; in particular
+$D_{r/2}=0$ when $r$ is even. Hence
+\[
+  Q_m(d)=\sum_{0\le i<r/2}D_i\,(B_i-B_{r-i}) .
+\]
+For $i<r/2$ we have $2i+1\le r<m/2$, so $\binom m{2i}<\binom m{2i+1}$ and
+$D_i<0$. We claim that $B_i\ge B_{r-i}$ for these~$i$. Put $x=s-1-i$ and
+$y=s-1-(r-i)$. Then $y<x$ and $x+y=2s-2-r\le r-2$. If $y<0$ then $B_{r-i}=0$.
+Otherwise $0\le y<x\le r-1-y$, and $\binom{r-1}{x}\ge\binom{r-1}{y}$ because
+the binomial coefficients $\binom{r-1}{\cdot}$ are symmetric and unimodal. So
+no term of the last sum is positive. The term $i=0$ is negative, since
+$D_0=1-m<0$, $B_0=\binom{r-1}{s-1}^2>0$ and $B_r=0$.
+
+For the last statement let $d$ be even with $m<d\le 2m-2$. Then $2m-d$ is even
+and $2\le 2m-d<m$, so $Q_m(d)=(-1)^mQ_m(2m-d)$ by~(i), and $Q_m(2m-d)<0$
+by~(ii).
+\end{proof}
+
+\begin{example}\label{ex:ten}
+Let $(n,k,d)=(10,5,4)$. A $10$-cycle gives $S=A_{10}(4)=0$. For two $5$-cycles,
+$(A_5(4),A_5(3),A_5(2),A_5(1),A_5(0))=(-1,-1,1,1,0)$, and
+$S=Q_5(4)=1-5+10-10+0=-4$. For $(n,k,d)=(12,5,4)$ a $12$-cycle again gives
+$0$. For two $6$-cycles only odd $t$ contribute; $A_6(3)=-2$ and $A_6(1)=1$,
+so $S=Q_6(4)=-6\cdot4-20\cdot1=-44$.
+\end{example}
+
+\begin{proof}[Proof of Theorem~\ref{thm:sums}(b)]
+Here $m\ge2$ and $2\le d\le n-2$, because $n$ and $d$ are even and
+$1\le d\le n-1$. By Proposition~\ref{prop:two}, $S_{n,k,d}(\sigma)=\pm Q_m(d)$,
+and $Q_m(d)\ne0$ by Proposition~\ref{prop:neg}.
+\end{proof}
+
+\section{Conclusion of the proofs, and remarks}\label{sec:remarks}
+
+\begin{proof}[Proof of Theorem~\ref{thm:main} and of
+Corollaries~\ref{cor:acyclic} and~\ref{cor:count}]
+By Theorem~\ref{thm:sums} there is a permutation $\sigma$ of $[n]$ with
+$S_{n,k,d}(\sigma)\ne0$: an $n$-cycle if $n$ or $d$ is odd, and a product of two
+$n/2$-cycles otherwise. It preserves $\Delta_{n,k,d}$. A decision tree for
+$P_{n,k,d}$ is a decision tree for $\Delta_{n,k,d}$ with the two outputs
+exchanged, so by Proposition~\ref{prop:test} its depth is at least
+$|E|=\binom n2$. Corollary~\ref{cor:acyclic} is the first inequality of
+Proposition~\ref{prop:quant}, and the two inequalities together give the
+statement of Corollary~\ref{cor:count} about the graphs not in $P_{n,k,d}$.
+For the graphs
+in $P_{n,k,d}$, pass to the dual. Write $\Delta=\Delta_{n,k,d}$. The tree
+$\cT$ gives a decision tree for $\Delta^*$ that queries every pair on
+$E\setminus G$ if and only if $\cT$ does on~$G$, and $E\setminus G\in\Delta^*$
+if and only if $G\in P_{n,k,d}$. By Proposition~\ref{prop:quant} and
+Lemma~\ref{lem:dual} the number of such graphs is at least
+$|S_{\Delta^*}(\sigma)|=|S_{n,k,d}(\sigma)|$.
+\end{proof}
+
+The proof of Theorem~\ref{thm:sums}(a) uses only the values of the property on
+regular graphs. This gives the following.
+
+\begin{proposition}[Properties of the degree sequence]\label{prop:degseq}
+Let $P$ be a nontrivial monotone graph property on $n$ vertices that depends
+only on the degree sequence of the graph, and let $c$ be the least degree of a
+regular graph in~$P$. Then $S_{2^E\setminus P}(\sigma)=A_n(c)$ for an $n$-cycle
+$\sigma$. Consequently $P$ is evasive if $n$ is odd or $c$ is odd.
+\end{proposition}
+
+\begin{proof}
+The empty graph is not in $P$ and the complete graph is, so $1\le c\le n-1$.
+Regular graphs of the same degree have the same degree sequence, so every
+regular graph of degree $c$ is in~$P$. Regular graphs of degrees $c\le c'$ can
+be chosen nested: take unions of the classes of a $1$-factorization of $K_n$ if
+$n$ is even, and of the orbits $C_h$ if $n$ is odd, when all regular graphs
+have even degree. Since $P$ is monotone, a regular graph belongs to $P$ if and
+only if its degree is at least~$c$. As in the proof of
+Theorem~\ref{thm:sums}(a), $S_{2^E\setminus P}(\sigma)=A_n(c)$, which is not
+zero unless $n$ and $c$ are both even, by Lemma~\ref{lem:one}. Then
+Proposition~\ref{prop:test} applies.
+\end{proof}
+
+When $n$ and $c$ are both even, the computation of Section~\ref{sec:two} does
+not carry over, because the value of the property on a graph with one degree
+on each half of the vertices is not determined by~$c$. We do not know whether
+every nontrivial monotone property of the degree sequence is evasive.
+
+For $\sigma=\id$ the sum~\eqref{eq:S} is
+$S_{n,k,d}(\id)=\sum_{G\in\Delta_{n,k,d}}(-1)^{|G|}$, the negative of the
+reduced Euler characteristic of $\Delta_{n,k,d}$. That a property is evasive
+when this sum is not zero is the oldest test of
+all~\cite[Theorem~4 and Corollary~1]{BvEBL}; it is the case $\sigma=\id$ of
+Proposition~\ref{prop:test}. The sum reduces to the case $k=1$ and a count of
+regular graphs.
+
+\begin{proposition}[Euler characteristic]\label{prop:euler}
+Let $B_{n,d}=S_{n,1,d}(\id)$ be the sum of $(-1)^{|G|}$ over the graphs $G$ on
+$n$ vertices of maximum degree at most $d-1$, and let $R_{n,d}$ be the sum of
+$(-1)^{|G|}$ over the $(d-1)$-regular graphs $G$ on $n-1$ vertices. Then, for
+$1\le k\le n$ and $1\le d\le n-1$,
+\[
+  S_{n,k,d}(\id)=(-1)^{k-1}\Bigl(\tbinom{n-1}{k-1}\,B_{n,d}
+  -n\tbinom{n-2}{k-2}\,R_{n,d}\Bigr) .
+\]
+\end{proposition}
+
+\begin{proof}
+Call a vertex low if its degree is at most $d-1$. Then $\Delta_{n,k,d}$
+consists of the graphs with at least $L=n-k+1$ low vertices. For a set $J$ of
+vertices let $T(J)$ be the sum of $(-1)^{|G|}$ over the graphs $G$ in which
+every vertex of $J$ is low. For $\ell\ge0$ the sum
+$\sum_{j\ge L}(-1)^{j-L}\binom{j-1}{L-1}\binom{\ell}{j}$ is $1$ if $\ell\ge L$
+and $0$ otherwise; applying this to the number $\ell$ of low vertices of each
+graph gives
+\[
+  S_{n,k,d}(\id)=\sum_{j\ge L}(-1)^{j-L}\tbinom{j-1}{L-1}\sum_{|J|=j}T(J) .
+\]
+If two vertices lie outside $J$, adding or removing the edge between them
+changes the sign of a graph and nothing else, so $T(J)=0$. If $J=[n]$ then
+$T(J)=B_{n,d}$. Let $J=[n]\setminus\{w\}$. Fix the edges inside $J$, with all
+degrees at most $d-1$; the vertex $w$ may then be joined to any set of
+vertices of $J$ whose degree so far is at most $d-2$, and the signed number of
+such sets is $0$ unless there is no such vertex. So only the $(d-1)$-regular
+graphs on $J$ contribute, with $w$ isolated, and $T(J)=R_{n,d}$. The terms
+$j=n$ and, for $k\ge2$, $j=n-1$ give the formula.
+\end{proof}
+
+\begin{remark}[Values of the Euler characteristic]\label{rem:euler}
+If $(n-1)(d-1)$ is odd, there is no $(d-1)$-regular graph on $n-1$ vertices
+and $R_{n,d}=0$. Otherwise $R_{n,d}$ is $(-1)^{(n-1)(d-1)/2}$ times the number
+of $(d-1)$-regular graphs on $n-1$ labelled vertices. For $(n,k,d)=(10,5,4)$
+the product is odd, $B_{10,4}=-4{,}927{,}104$, and
+$S_{10,5,4}(\id)=\binom94B_{10,4}=-620{,}815{,}104$. By
+Corollary~\ref{cor:count}, every decision tree for $P_{10,5,4}$ therefore
+queries all $45$ pairs on at least $620{,}815{,}104$ graphs with the property
+and on as many graphs without it, among the $2^{45}\approx3.5\cdot10^{13}$
+graphs on $10$ vertices. Likewise $S_{12,5,4}(\id)=1{,}573{,}065{,}885{,}600$.
+
+A computation with Proposition~\ref{prop:euler} shows that
+$S_{n,k,d}(\id)\ne0$ for all $1\le k\le n$ and $1\le d<n\le 17$; here $B_{n,d}$
+and the numbers of regular graphs were computed by removing one vertex at a
+time and recording the degrees still allowed at the others. So for $n\le17$
+Theorem~\ref{thm:main} also follows from the test of~\cite{BvEBL} alone. For
+$n\le7$ the values agree with the generating functions
+of~\cite[Proposition~11.23, Theorems~12.22 and~12.23]{JonT} for
+$(k,d)=(1,2)$, $(1,3)$ and $(n,2)$, and $|S_{n,1,n-1}(\id)|=n-1$ for
+$3\le n\le17$, in accordance with~\cite{Singh}. For every odd prime $n$,
+nonvanishing follows from Theorem~\ref{thm:sums}(a): if $\sigma$ is an
+$n$-cycle, the graphs in
+$\Delta_{n,k,d}$ that are not fixed by $\sigma$ fall into orbits of size $n$,
+and $(-1)^{|G|}=(-1)^{o_\sigma(G)}$ for the fixed ones, so
+$S_{n,k,d}(\id)\equiv S_{n,k,d}(\sigma)\pmod n$, and a binomial coefficient
+$\binom ab$ with $0\le b\le a<n$ is not divisible by~$n$. We do not know
+whether $S_{n,k,d}(\id)\ne0$ for all~$n$.
+\end{remark}
+
+\begin{remark}[Certificates]\label{rem:cert}
+The lower bound of Theorem~\ref{thm:main} concerns deterministic queries. A
+positive answer has a short proof: if $G\in P_{n,k,d}$, choose $k$ vertices of
+degree at least $d$ and $d$ edges at each of them. These at most $kd$ edges
+form a graph in $P_{n,k,d}$, and so does every graph that contains them. For
+$d\ge2$ and $n\ge k(d+1)$ the bound $kd$ cannot be improved: in the union of
+$k$ disjoint stars $K_{1,d}$ and $n-k(d+1)$ isolated vertices, deleting any
+edge leaves only $k-1$ vertices of degree at least~$d$. For $(k,d)=(5,4)$, a
+graph with the property has a set of at most $20$ edges that proves it, and
+$20$ can be necessary when $n\ge25$, whereas deciding the property takes
+$\binom n2$ queries. Both statements are in the Lean file of
+Section~\ref{sec:lean}.
+\end{remark}
+
+\begin{remark}[The simple strategy]\label{rem:strategy}
+An elementary way to prove evasiveness is the adversary of Milner and
+Welsh~\cite{MW}, which according to~\cite[Section~3.2]{BMZ} is presented
+in~\cite[p.~406]{BolB}: answer a query $e$ by ``present'' if $e$ together with
+the edges already declared present forms a graph in $\Delta$, and by ``absent''
+otherwise. This adversary forces all queries if and only if for all
+$W\in\Delta$ and $e\in W$ there is $f\notin W$ with
+$(W\setminus\{e\})\cup\{f\}\in\Delta$~\cite[Section~3, Exercise~5]{BMZ}. For
+degree thresholds the condition holds in some cases, trivially for
+$(k,d)=(1,1)$ and $(n,n-1)$, but not in general. A smallest example is
+$(n,k,d)=(4,1,2)$, where $\Delta$ consists of the matchings: let
+$W=\{12,34\}$ and $e=12$. Adding any other pair to $\{34\}$ creates a vertex of
+degree~$2$, so an algorithm that queries $34$ and then $13$, $14$, $23$ and
+$24$ knows that the maximum degree is at most $1$ without querying~$12$. The
+condition also fails for the case $(10,5,4)$. Let $W$ consist of a $K_4$ on
+$v_1,\dots,v_4$, a $6$-cycle $w_1w_2\cdots w_6$, and the edges $w_1v_1$,
+$w_2v_1$, $w_3v_2$, $w_4v_2$, $w_5v_3$, $w_6v_4$. In $W\setminus\{v_1v_2\}$
+every $v_i$ has degree $4$ and every $w_i$ has degree~$3$, and each edge
+outside $W$ raises some $w_i$ to degree~$4$. An algorithm that first queries
+the $17$ edges of $W\setminus\{v_1v_2\}$, all declared present, and then the
+$27$ edges outside $W$, all declared absent, knows without querying $v_1v_2$
+that the graph has only four vertices of degree at least~$4$.
+\end{remark}
+
+\section{Formal verification}\label{sec:lean}
+
+Theorem~\ref{thm:main} has been formalized in Lean~4~\cite{Lean4} with the
+library mathlib~\cite{mathlib}. The development is a single file,
+\lean{DegreeThresholds.lean}, of 2{,}802 lines with 174 theorems, 86 of them
+public and 88 private. It imports only mathlib; in particular
+Proposition~\ref{prop:test} is proved there from first principles. Decision
+trees, evasiveness and the property are defined as follows (excerpts; variable
+declarations and documentation comments are omitted).\par\smallskip
+{\small\noindent\begin{minipage}{\textwidth}
+\begin{verbatim}
+inductive Tree (E : Type)
+  | leaf (value : Bool)
+  | query (edge : E) (no yes : Tree E)
+
+def Tree.depth : Tree E → ℕ
+  | .leaf _ => 0
+  | .query _ no yes => max no.depth yes.depth + 1
+
+def Tree.eval [DecidableEq E] (t : Tree E) (S : Finset E) : Bool :=
+  match t with
+  | .leaf b => b
+  | .query e no yes => if e ∈ S then yes.eval S else no.eval S
+
+def Evasive [DecidableEq E] [Fintype E] (f : Finset E → Bool) : Prop :=
+  ∀ t : Tree E, (∀ S, t.eval S = f S) → Fintype.card E ≤ t.depth
+
+abbrev GraphEdge (n : ℕ) := {e : Finset (Fin n) // e.card = 2}
+
+def degree (G : Finset (GraphEdge n)) (v : Fin n) : ℕ :=
+  (G.filter fun e => v ∈ e.val).card
+
+def atLeastDegree (k r : ℕ) (G : Finset (GraphEdge n)) : Bool :=
+  decide (k ≤ (univ.filter fun x => r ≤ degree G x).card)
+\end{verbatim}
+\end{minipage}\par}
+\smallskip
+\noindent The main statement is\par\nopagebreak
+{\small
+\begin{verbatim}
+theorem degree_threshold_evasive {n k d : ℕ} (hk : 1 ≤ k) (hkn : k ≤ n)
+    (hd : 1 ≤ d) (hdn : d < n) :
+    Evasive (atLeastDegree (n := n) k d)
+\end{verbatim}
+}
+\noindent Thus a graph on $n$ vertices is a finite set of $2$-element subsets
+of \lean{Fin n}; in \lean{atLeastDegree} the threshold $d$ is called~\lean{r};
+and \lean{Evasive f} says that every tree computing $f$ has depth at least the
+number of pairs, which is $\binom n2$ (\lean{graphEdge\_card}). A tree in Lean
+may query the same pair more than once on a branch, and \lean{Tree.depth} is
+the height of the tree. For trees that do not repeat queries this is the depth
+of Section~\ref{sec:intro}, and removing repeated queries does not increase
+the height; so \lean{Evasive} is evasiveness as defined there. The theorem
+\lean{Evasive.must\_query\_all} carries out this reduction: for every tree
+that computes an evasive~$f$, with or without repeated queries, there is an
+input on which every element is queried. Its instance
+\lean{degree\_threshold\_all\_queries} says that for every tree that computes
+$P_{n,k,d}$ there is an input on which it queries $\binom n2$ distinct pairs.
+The matching upper bound is \lean{exists\_full\_tree}. These few definitions
+and statements are all that has to be read in order to see that the formal
+statement is Theorem~\ref{thm:main}. Table~\ref{tab:lean} relates the steps of
+this paper to the Lean declarations.
+
+\begin{table}[ht]
+\centering\small
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{0.33\textwidth}%
+  >{\raggedright\arraybackslash}p{0.62\textwidth}@{}}
+\toprule
+In this paper & Related Lean declarations \\
+\midrule
+Proposition~\ref{prop:test} (cyclic test) &
+  \lean{fixedSum\_zero}; Step~1: \lean{Tree.matched\_no}; Step~2:
+  \lean{Matched.contracts}; Step~3: \lean{Contracts.trace\_zero}, with the
+  signs from \lean{orientation\_cycles} \\
+Lemma~\ref{lem:one} &
+  \lean{signedSum\_cyclic}, \lean{signedSum\_cyclic\_even} \\
+Theorem~\ref{thm:sums}(a) and its use &
+  \lean{cyclic\_orbit\_test}, \lean{OrbitTest.vanish},
+  \lean{degree\_one\_cycle} \\
+Proposition~\ref{prop:two} and its use &
+  \lean{two\_cycles\_chart}, \lean{AllRanks.orbit\_total} (private),
+  \lean{degree\_two\_cycles} \\
+Proposition~\ref{prop:neg}, nonvanishing &
+  \lean{evenSum\_ne}, \lean{twoCycleSum\_odd}, \lean{gap\_sum\_neg}
+  (private), \lean{gap\_sum\_ne}, \lean{twoCycleSum\_ne} \\
+Theorem~\ref{thm:main} &
+  \lean{degree\_threshold\_evasive}, \lean{degree\_threshold\_all\_queries} \\
+Remark~\ref{rem:cert} (certificates) &
+  \lean{atLeastDegree\_certificate}, \lean{degree\_threshold\_sharp} \\
+\bottomrule
+\end{tabular}
+\caption{Correspondence between this paper and the Lean development.}
+\label{tab:lean}
+\end{table}
+
+\paragraph{Differences from the proof above.}
+The formal proof differs from the one given here in two places. In Step~2 of
+Proposition~\ref{prop:test}, instead of counting a rank over~$\Q$, it
+constructs by induction along an ordered pairing an integral contraction $H$
+with $\bd H+H\bd=\id$ (\lean{Matched.contracts}), and in Step~3 it deduces
+$\tr\tau=0$ from~$H$ (\lean{Contracts.trace\_zero}). And it proves
+$Q_m(d)\ne0$ for all even $d$
+with $2\le d\le 2m-2$ directly: for odd $m$ the inequality of
+Proposition~\ref{prop:neg}(ii) is \lean{gap\_sum\_neg}, and the case $d>m$ is
+reduced to it by reversing the order of summation (\lean{gap\_sum\_ne}), not
+by duality. Not formalized are Proposition~\ref{prop:quant},
+Lemma~\ref{lem:dual}, Proposition~\ref{prop:neg}(i),
+Corollaries~\ref{cor:acyclic} and~\ref{cor:count} (the development does not
+define the homology of~$\Delta_{n,k,d}$), Proposition~\ref{prop:euler} and
+Remarks~\ref{rem:euler} and~\ref{rem:strategy}. Of
+Proposition~\ref{prop:degseq} the file contains the main step, in two parts.
+\lean{cyclic\_orbit\_test} gives the orbit test for every monotone function
+that depends only on the multiset of degrees. \lean{OrbitTest.vanish} derives
+the vanishing of the signed sum from such a test together with a cutoff on
+regular graphs, which it takes as a hypothesis. That such a cutoff exists is
+proved only in the paper.
+
+\paragraph{What was checked.}
+The file was compiled with Lean~4.19.0 and mathlib at tag \lean{v4.19.0}. For
+this paper it was rebuilt from source, together with the part of mathlib that
+it uses; the build completed without errors or warnings. A script,
+\lean{Audit.lean}, collects the axioms on which the theorem declarations of the
+module depend, all $414$ of them including automatically generated ones, and
+reports only \lean{propext}, \lean{Quot.sound} and \lean{Classical.choice}, the
+three standard axioms of Lean's classical logic. The source contains no
+\lean{sorry}, no added axiom, no \lean{native\_decide}, no \lean{unsafe} code
+and no user-defined notation or macros. The two Lean files, with the files
+that pin the toolchain and mathlib, \LeanSource. Their SHA-256 digests
+are\par\nopagebreak
+{\footnotesize
+\begin{verbatim}
+d25c6ea191aa4c9b2268aaf936be6a889f0dc43ac54d7af07753ea8f0896194c  DegreeThresholds.lean
+9ad44600d47be9615b4c2854b7ce461a44445e4bfdf2d2df1d2bb9b4c436ebcb  Audit.lean
+\end{verbatim}
+}
+
+\paragraph{Other checks.}
+Independently of Lean, the formulas of Theorem~\ref{thm:sums},
+Propositions~\ref{prop:two} and~\ref{prop:neg} and Lemma~\ref{lem:dual} were
+compared with an enumeration of all invariant graphs for every $(n,k,d)$ with
+$n\le20$ ($2{,}660$ triples), and with the definition~\eqref{eq:S} evaluated
+over all graphs for $n\le7$. The decision-tree complexity of $P_{n,k,d}$ was
+computed exactly, by exhaustive minimax over partial inputs, for the $70$
+properties with $n\le6$; each has complexity $\binom n2$.
+Proposition~\ref{prop:euler} was compared with a sum over all graphs for
+$n\le7$, and the values of $S_{n,k,d}(\id)$ for $n\le17$ were computed by two
+programs written separately, one of which uses the proposition.
+Proposition~\ref{prop:test} and both inequalities of
+Proposition~\ref{prop:quant} were tested on all $7{,}778$ families closed under
+taking subsets on ground sets of one to five elements, with every permutation
+that preserves the family. For each family the dimension of $\ker\bd/\im\bd$
+was computed from the rank of $\bd$ over~$\Q$, and the least number of members,
+and of non-members, on which a decision tree queries every element was found by
+exhaustive search over partial inputs. For the $62$ degree thresholds with
+$4\le n\le6$ the same two least numbers were computed and compared with
+$|S_{n,k,d}(\sigma)|$ for a permutation $\sigma$ of every cycle type; this
+tests Corollary~\ref{cor:count}, not the statement on homology. The examples
+of Remark~\ref{rem:strategy} and of the paragraph on the method in
+Section~\ref{sec:intro} were checked by program as well. The reviews described
+in the AI statement repeated overlapping parts of these computations with
+programs of their own.
+
+\section*{AI statement}
+\addcontentsline{toc}{section}{AI statement}
+
+The mathematics of this paper and its formalization were generated by AI
+systems, and the text was written by an AI system. To the best of our
+knowledge the contributions were as follows.
+
+\emph{ChatGPT} (OpenAI, GPT-6.3 Astra, Ultra), prompted by the first author,
+produced the result: Theorem~\ref{thm:main} and its proof, namely the cyclic
+test with the linear-algebra proof of Section~\ref{sec:test}, the counts of
+Sections~\ref{sec:one} and~\ref{sec:two} and the inequality of
+Proposition~\ref{prop:neg}(ii); the statements on certificates in
+Remark~\ref{rem:cert}; a three-page note presenting the proof; and the Lean
+formalization of Section~\ref{sec:lean} with its audit script.
+
+\emph{Claude} (Anthropic; model Claude Fable~5.2), prompted by the second
+author, was given that note and the Lean files, and nothing else from the
+ChatGPT sessions. It reviewed the mathematical argument of the note. It
+rebuilt the Lean development from source, ran the audit, and compared the
+formal statement with the informal one. It wrote and ran programs for the
+numerical checks reported in Sections~\ref{sec:remarks} and~\ref{sec:lean}. It
+searched the literature: the comparison with earlier work in
+Section~\ref{sec:intro} is its work, the note having cited only~\cite{KSS},
+\cite{BvEBL} and~\cite{BBKN}. And it wrote the first version of this paper. In
+doing so it kept the structure of ChatGPT's proof and made these changes and
+additions: Lemma~\ref{lem:dual}, which replaces an appeal to complementing the
+inputs of a decision tree; a shorter argument for the triangular matrix in
+Step~2 of Proposition~\ref{prop:test}; the formulation of
+Theorem~\ref{thm:sums}; the statement that $\Delta_{n,k,d}$ is not
+$\Q$-acyclic; and the remarks on properties of the degree sequence, on the
+Euler characteristic and on the simple strategy, which are now
+Proposition~\ref{prop:degseq} and parts of Remarks~\ref{rem:euler}
+and~\ref{rem:strategy}.
+
+\emph{Three reviews and a revision.} The first version was reviewed three
+times in the manner of a referee: by Claude, in the session that had written
+it; by a second instance of Claude, the same model, which was given only the
+paper and the Lean files; and by a separate session of ChatGPT (GPT-6.3 Astra,
+Extra High), which was given the paper, the note and the Lean files. Each
+review found the proofs correct. Each repeated part of the numerical checks
+with programs of its own and checked references, with different coverage:
+only the two Claude reviews ran Lean again and checked every reference against
+a registry. Claude, prompted by the second author, then revised the paper in
+the light of the three reports and checked at the sources the points on which
+they disagreed. The main changes of the
+revision, and the reports that prompted them, are these. All three reports
+asked for the conventions on decision trees to be made explicit. In the
+account of earlier work, the theorem of Shparlinski~\cite{Shp} and Triesch's
+dissertation~\cite{TriDiss} come from the first Claude report and the ChatGPT
+report; the duals of the examples of~\cite{BvEBL} from the second Claude
+report and the ChatGPT report; and the cases with small $k$ and $d$ that
+follow from Triesch's results on planar, bipartite and large-girth properties
+from the ChatGPT report. The ChatGPT report also proposed
+Proposition~\ref{prop:quant} with Corollary~\ref{cor:count},
+Proposition~\ref{prop:neg}(i), Proposition~\ref{prop:euler} and the second
+example in Example~\ref{ex:ten}, and asked for Remark~\ref{rem:cert} to be
+restored from the note. The second Claude report corrected the count of
+theorems in the Lean file, found that Hexagon accepts Lean files, and supplied
+the four-vertex example of Remark~\ref{rem:strategy}. In revising, Claude also
+added the use of~\cite[Theorem~1.4(d)]{BBKN}, the paragraph on the method in
+Section~\ref{sec:intro}, the extension of the computations of
+Remark~\ref{rem:euler} to $n\le17$, and the checks of the new statements that
+are reported in Section~\ref{sec:lean}. The statements added in the revision
+are not formalized.
+
+\emph{A second report and a second revision.} ChatGPT, as reviewer, then
+examined the revised paper and wrote a second report. It checked the proofs of
+the statements added in the revision and found no gap, and it recomputed with
+programs of its own the values given by Proposition~\ref{prop:euler} for
+$n\le17$ and the tests of Proposition~\ref{prop:quant} and
+Corollary~\ref{cor:count}. Claude checked each point of that report at the
+sources or by computation and revised the paper once more. From the report
+come the example of triangle containment and the argument on solvable groups
+in the paragraph on the method; the precise account, in
+Section~\ref{sec:lean}, of what the computations test and of how the steps of
+Proposition~\ref{prop:test} correspond to the Lean file; and a number of
+corrections of wording. The reference to~\cite[Theorem~5.3]{CKS}, which the
+second Claude report had proposed and this report proposed again, was added
+once Claude had checked the statement of that theorem in a copy of the paper;
+before, it had seen only the abstract.
+
+The first author initiated and directed the work with ChatGPT. The second
+author directed the checking and the writing. The authors do not fully
+understand the paper contents, especially the proofs. The authors repeatedly prompted
+for accurate checks for citations, but have not personally checked
+the prior work and the citations to the literature. The references were
+checked against registries, and against the sources where these could be
+opened, by Claude in its two reviews and, for the entries added later, in the
+first revision; the sources that could not be read are listed in
+Section~\ref{sec:intro}. This AI
+statement was drafted by Claude and edited by the authors.
+
+Tools: Lean~4.19.0 with mathlib \lean{v4.19.0}; Python and C programs for the
+numerical checks; pdf\LaTeX.
+
+\begin{thebibliography}{99}\small
+\setlength{\itemsep}{2pt}
+
+\bibitem{AB} A. \'Angel and J. Borja, The evasiveness conjecture and graphs on
+$2p$ vertices, \emph{J. Graph Theory} \textbf{91} (2019), 35--52.
+
+\bibitem{BBKN} L. Babai, A. Banerjee, R. Kulkarni and V. Naik, Evasiveness and
+the distribution of prime numbers, in \emph{27th International Symposium on
+Theoretical Aspects of Computer Science (STACS 2010)}, LIPIcs~5, 2010, 71--82;
+arXiv:1001.4829.
+
+\bibitem{BvEBL} M. R. Best, P. van Emde Boas and H. W. Lenstra, Jr., A
+sharpened version of the Aanderaa--Rosenberg conjecture, Report ZW 30/74,
+Mathematisch Centrum, Amsterdam, 1974.
+
+\bibitem{BMZ} A. Bj\"orner, J. Matou\v{s}ek and G. M. Ziegler, Using Brouwer's
+fixed point theorem, in \emph{A Journey Through Discrete Mathematics},
+Springer, 2017, 221--271; arXiv:1409.7890.
+
+\bibitem{Bol76} B. Bollob\'as, Complete subgraphs are elusive, \emph{J. Combin.
+Theory Ser. B} \textbf{21} (1976), 1--7.
+
+\bibitem{BolB} B. Bollob\'as, \emph{Extremal Graph Theory}, Academic Press,
+London, 1978.
+
+\bibitem{CKS} A. Chakrabarti, S. Khot and Y. Shi, Evasiveness of subgraph
+containment and related properties, \emph{SIAM J. Comput.} \textbf{31} (2001),
+866--875.
+
+\bibitem{Dong} X. Dong, \emph{The topology of bounded-degree graph complexes
+and finite free resolutions}, PhD thesis, University of Minnesota, 2001.
+
+\bibitem{DongJA} X. Dong, Topology of bounded-degree graph complexes,
+\emph{J. Algebra} \textbf{262} (2003), 287--312.
+
+\bibitem{Eng} A. Engstr\"om, Transitive graphs in counterexamples to Karp's
+conjecture, arXiv:math/0512421, 2005.
+
+\bibitem{Forman} R. Forman, Morse theory and evasiveness, \emph{Combinatorica}
+\textbf{20} (2000), 489--504.
+
+\bibitem{Ganz1} D. Ganz, Detecting a cycle of prescribed length requires every
+adjacency query, Hexagon 2612.05903, 2026.
+\url{https://hexagonmath.org/2612.05903v1}
+
+\bibitem{Ganz2} D. Ganz, Evasiveness at every order for graph properties
+increasing under homomorphisms, Hexagon 2612.05897, 2026.
+\url{https://hexagonmath.org/2612.05897v1}
+
+\bibitem{GJR} D. Goyal, V. Jayapaul and V. Raman, Elusiveness of finding
+degrees, \emph{Discrete Appl. Math.} \textbf{286} (2020), 128--139.
+
+\bibitem{JonT} J. Jonsson, \emph{Simplicial Complexes of Graphs}, doctoral
+thesis, KTH Royal Institute of Technology, Stockholm, 2005.
+urn:nbn:se:kth:diva-202.
+
+\bibitem{JonEJC} J. Jonsson, Optimal decision trees on simplicial complexes,
+\emph{Electron. J. Combin.} \textbf{12} (2005), Research Paper~3.
+
+\bibitem{JonB} J. Jonsson, \emph{Simplicial Complexes of Graphs}, Lecture Notes
+in Mathematics 1928, Springer, 2008.
+
+\bibitem{KSS} J. Kahn, M. Saks and D. Sturtevant, A topological approach to
+evasiveness, \emph{Combinatorica} \textbf{4} (1984), 297--306.
+
+\bibitem{mathlib} The mathlib Community, The Lean mathematical library, in
+\emph{Proceedings of the 9th ACM SIGPLAN International Conference on Certified
+Programs and Proofs (CPP 2020)}, ACM, 2020, 367--381.
+
+\bibitem{Miller} C. A. Miller, Evasiveness of graph properties and topological
+fixed-point theorems, \emph{Found. Trends Theor. Comput. Sci.} \textbf{7}
+(2013), 337--415.
+
+\bibitem{MW} E. C. Milner and D. J. A. Welsh, On the computational complexity
+of graph theoretical properties, in \emph{Proceedings of the Fifth British
+Combinatorial Conference (Aberdeen, 1975)}, Congr. Numer. XV, Utilitas Math.,
+Winnipeg, 1976, 471--487.
+
+\bibitem{Lean4} L. de Moura and S. Ullrich, The Lean 4 theorem prover and
+programming language, in \emph{Automated Deduction -- CADE 28}, Springer,
+2021, 625--635.
+
+\bibitem{Oliver} R. Oliver, Fixed-point sets of group actions on finite acyclic
+complexes, \emph{Comment. Math. Helv.} \textbf{50} (1975), 155--177.
+
+\bibitem{Shi} R. Shi, Eventual evasiveness of subgraph containment, Hexagon
+2612.02780, 2026. \url{https://hexagonmath.org/2612.02780v1}
+
+\bibitem{Shp} I. E. Shparlinski, Evasive properties of sparse graphs and some
+linear equations in primes, \emph{Theoret. Comput. Sci.} \textbf{547} (2014),
+117--121; arXiv:1304.0188.
+
+\bibitem{Singh} A. Singh, Higher matching complexes of complete graphs and
+complete bipartite graphs, \emph{Discrete Math.} \textbf{345} (2022), no.~4,
+Paper No.~112761; arXiv:2006.13632.
+
+\bibitem{TriDiss} E. Triesch, \emph{\"Uber die Komplexit\"at von
+Grapheneigenschaften}, Dissertation, Aachen, 1984.
+
+\bibitem{TriSLC} E. Triesch, Neue Ergebnisse \"uber die Komplexit\"at von
+Grapheneigenschaften, abstract, \emph{S\'eminaire Lotharingien de
+Combinatoire}, 10th session, 1984, B10w; Publ. I.R.M.A. Strasbourg 340/S-10
+(1987), p.~121.
+\url{https://www.mat.univie.ac.at/~slc/opapers/s10triesch.html}
+
+\bibitem{Tri94} E. Triesch, Some results on elusive graph properties,
+\emph{SIAM J. Comput.} \textbf{23} (1994), 247--254.
+
+\bibitem{Tri96} E. Triesch, On the recognition complexity of some graph
+properties, \emph{Combinatorica} \textbf{16} (1996), 259--268.
+
+\bibitem{Wachs} M. L. Wachs, Topology of matching, chessboard, and general
+bounded degree graph complexes, \emph{Algebra Universalis} \textbf{49} (2003),
+345--385.
+
+\bibitem{WP} P. Wu and Q. Peng, Fixed-point restrictions and homology
+obstructions for graph evasiveness on ten vertices and composite orders,
+preprint, version 2.0.0, Zenodo, December 2026.
+\url{https://doi.org/10.5281/zenodo.25068270}
+
+\end{thebibliography}
+
+\end{document}
