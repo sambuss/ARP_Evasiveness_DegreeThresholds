@@ -1,0 +1,17 @@
+# Lake's build folder, created by `lake build` inside Lean/.
+# It holds a copy of mathlib and the compiled files, and can be rebuilt.
+.lake/
+
+# Files that LaTeX writes when the paper is compiled
+*.aux
+*.log
+*.out
+*.toc
+*.fls
+*.fdb_latexmk
+*.synctex.gz
+
+# Editor and operating-system files
+*~
+.DS_Store
+Thumbs.db

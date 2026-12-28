@@ -1,0 +1,11 @@
+# The paper and README.md print SHA-256 digests of the Lean source files.
+# These lines keep the Lean project files with Unix line endings in every
+# checkout, also with Git for Windows, so that the digests can be checked.
+Lean/*.lean              text eol=lf
+Lean/lakefile.toml       text eol=lf
+Lean/lake-manifest.json  text eol=lf
+Lean/lean-toolchain      text eol=lf
+Lean/Verification.txt    text eol=lf
+
+# Never convert the PDF.
+*.pdf                    binary
