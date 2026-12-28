@@ -71,7 +71,7 @@ d25c6ea191aa4c9b2268aaf936be6a889f0dc43ac54d7af07753ea8f0896194c  Lean/DegreeThr
 9ad44600d47be9615b4c2854b7ce461a44445e4bfdf2d2df1d2bb9b4c436ebcb  Lean/Audit.lean
 ```
 
-The digests are those of the files as stored here, with Unix line endings. A checkout that converts line endings, as Git for Windows can, gives other digests for the same text.
+The digests are those of the files as stored here, with Unix line endings. The file `.gitattributes` keeps the Lean project files that way in every checkout, so the digests can be checked on Windows as well.
 
 ## What is formalized
 
